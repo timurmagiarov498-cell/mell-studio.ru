@@ -1,0 +1,1976 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Mell Studio — Запись клиентов</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <style>
+        /* ===== СТИЛИ (без изменений, все как раньше) ===== */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Georgia', 'Times New Roman', serif;
+            background: #f6efe4;
+            min-height: 100vh;
+            padding: 24px;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            position: relative;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 20% 30%, rgba(200, 170, 130, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 70%, rgba(160, 130, 100, 0.1) 0%, transparent 50%);
+            background-size: 100% 100%, 100% 100%;
+        }
+        .deco-bg {
+            position: fixed;
+            pointer-events: none;
+            z-index: 0;
+            user-select: none;
+            opacity: 0.45;
+        }
+        .deco-monstera-left { top: -8%; left: -10%; width: 340px; transform: rotate(-15deg); }
+        .deco-monstera-right { bottom: -8%; right: -10%; width: 370px; transform: rotate(20deg); }
+        .deco-monstera-top-right { top: -6%; right: -6%; width: 200px; transform: rotate(30deg); opacity: 0.35; }
+        .deco-monstera-bottom-left { bottom: -6%; left: -6%; width: 200px; transform: rotate(-25deg); opacity: 0.35; }
+        .deco-lily-top-left { top: 12%; left: 12%; width: 140px; height: 140px; opacity: 0.45; }
+        .deco-lily-bottom-right { bottom: 12%; right: 12%; width: 150px; height: 150px; opacity: 0.45; transform: scaleX(-1); }
+        .deco-lily-center-left { top: 42%; left: 4%; width: 90px; height: 90px; opacity: 0.35; }
+        .deco-lily-center-right { top: 42%; right: 4%; width: 90px; height: 90px; opacity: 0.35; transform: scaleX(-1); }
+        @media (max-width: 768px) { .deco-bg { display: none; } body { padding: 12px; } }
+
+        .container {
+            max-width: 1280px;
+            width: 100%;
+            margin: 0 auto;
+            background: rgba(255, 248, 235, 0.78);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border-radius: 64px 64px 48px 48px;
+            padding: 36px 40px 40px;
+            box-shadow: 0 20px 60px rgba(80, 60, 40, 0.15),
+                        inset 0 0 0 1px rgba(255, 240, 210, 0.6);
+            border: 2px solid rgba(200, 170, 130, 0.2);
+            position: relative;
+            z-index: 1;
+        }
+        .container::before {
+            content: '';
+            position: absolute;
+            top: -6px; left: -6px; right: -6px; bottom: -6px;
+            border: 2px solid rgba(180, 140, 100, 0.2);
+            border-radius: 70px 70px 54px 54px;
+            pointer-events: none;
+        }
+
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            margin-bottom: 30px;
+            padding-bottom: 18px;
+            border-bottom: 3px double rgba(160, 130, 100, 0.25);
+            position: relative;
+        }
+        .app-header::after {
+            content: '✦ ✦ ✦';
+            position: absolute;
+            bottom: -14px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 14px;
+            color: #b8a080;
+            letter-spacing: 8px;
+            background: #f6efe4;
+            padding: 0 20px;
+        }
+
+        .logo {
+            font-family: 'Playfair Display', serif;
+            font-weight: 700;
+            font-size: 32px;
+            background: linear-gradient(135deg, #5a4020, #8a6a4a);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .logo span {
+            font-weight: 400;
+            font-style: italic;
+            font-size: 20px;
+            background: none;
+            -webkit-text-fill-color: #7a6a5a;
+            color: #7a6a5a;
+        }
+
+        .nav {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .nav .btn {
+            font-family: 'Playfair Display', serif;
+            background: transparent;
+            border: 2px solid transparent;
+            padding: 8px 20px;
+            border-radius: 60px;
+            font-size: 16px;
+            font-weight: 600;
+            color: #5a4a3a;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .nav .btn:hover { background: rgba(138, 122, 90, 0.1); }
+        .nav .btn.active { border-color: #8a7a5a; background: rgba(138, 122, 90, 0.08); }
+        .nav .btn-auth {
+            background: #8a7a5a;
+            color: #fcf6e8;
+            border-color: #8a7a5a;
+        }
+        .nav .btn-auth:hover { background: #6a5a3a; }
+        .nav .btn-auth.logout {
+            background: #b07050;
+            border-color: #b07050;
+        }
+
+        .studio-badge {
+            font-family: 'Playfair Display', serif;
+            font-weight: 400;
+            font-style: italic;
+            background: linear-gradient(135deg, #8a6a4a, #b09070);
+            color: #fcf6e8;
+            padding: 10px 28px;
+            border-radius: 60px;
+            font-size: 16px;
+            letter-spacing: 0.5px;
+            box-shadow: 0 4px 16px rgba(138, 106, 74, 0.2);
+            border: 1px solid rgba(255, 240, 210, 0.3);
+        }
+        @media (max-width: 768px) {
+            .app-header { flex-direction: column; align-items: stretch; gap: 12px; }
+            .nav { justify-content: center; flex-wrap: wrap; }
+            .studio-badge { text-align: center; }
+        }
+
+        .section { display: none; animation: fadeInUp 0.5s ease forwards; }
+        .section.active { display: block; }
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .home-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 36px;
+            font-weight: 700;
+            color: #4a3a2a;
+            text-align: center;
+            margin-bottom: 12px;
+        }
+        .home-subtitle {
+            text-align: center;
+            font-size: 18px;
+            color: #7a6a5a;
+            font-style: italic;
+            margin-bottom: 30px;
+        }
+        .home-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 24px;
+            margin-top: 20px;
+        }
+        .home-card {
+            background: rgba(255, 248, 235, 0.5);
+            backdrop-filter: blur(4px);
+            border-radius: 32px;
+            padding: 24px 28px;
+            border: 1px solid rgba(200, 180, 160, 0.2);
+            box-shadow: 0 8px 24px rgba(80, 60, 40, 0.04);
+            transition: 0.25s;
+        }
+        .home-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 32px rgba(80, 60, 40, 0.08);
+        }
+        .home-card h3 {
+            font-family: 'Playfair Display', serif;
+            font-size: 22px;
+            color: #4a3a2a;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .home-card ul {
+            list-style: none;
+            padding: 0;
+        }
+        .home-card ul li {
+            padding: 6px 0;
+            padding-left: 24px;
+            position: relative;
+            font-size: 15px;
+            line-height: 1.5;
+            color: #3d2e1e;
+        }
+        .home-card ul li::before {
+            content: '✦';
+            position: absolute;
+            left: 0;
+            color: #8a7a5a;
+        }
+        .tips {
+            margin-top: 30px;
+            padding: 24px 28px;
+            background: rgba(255, 248, 235, 0.4);
+            border-radius: 32px;
+            border: 1px solid rgba(200, 180, 160, 0.15);
+        }
+        .tips h3 {
+            font-family: 'Playfair Display', serif;
+            font-size: 24px;
+            color: #4a3a2a;
+            margin-bottom: 16px;
+        }
+        .tips p {
+            font-size: 16px;
+            line-height: 1.6;
+            color: #4a3a2a;
+            margin-bottom: 12px;
+        }
+
+        .promo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+            margin-top: 25px;
+        }
+        .promo-card {
+            background: rgba(255, 248, 235, 0.6);
+            backdrop-filter: blur(4px);
+            border-radius: 28px;
+            padding: 20px 24px;
+            border: 1px solid rgba(200, 180, 160, 0.2);
+            box-shadow: 0 8px 24px rgba(80, 60, 40, 0.04);
+            transition: 0.25s;
+            text-align: center;
+            cursor: pointer;
+        }
+        .promo-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 32px rgba(80, 60, 40, 0.08);
+        }
+        .promo-card .promo-badge {
+            background: linear-gradient(135deg, #b07050, #d09070);
+            color: #fcf6e8;
+            display: inline-block;
+            padding: 4px 16px;
+            border-radius: 40px;
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+        .promo-card h4 {
+            font-family: 'Playfair Display', serif;
+            font-size: 20px;
+            color: #4a3a2a;
+            margin-bottom: 6px;
+        }
+        .promo-card p {
+            font-size: 15px;
+            color: #6a5a4a;
+            line-height: 1.5;
+        }
+        .promo-card .price-old {
+            text-decoration: line-through;
+            color: #a08080;
+            margin-right: 8px;
+        }
+        .promo-card .price-new {
+            font-weight: 700;
+            color: #5a4020;
+            font-size: 18px;
+        }
+
+        .btn {
+            padding: 12px 32px;
+            border: none;
+            border-radius: 60px;
+            font-weight: 600;
+            font-size: 15px;
+            font-family: 'Playfair Display', serif;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            background: #e8ddd0;
+            color: #4a3a2a;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+            border: 1px solid rgba(200, 180, 160, 0.2);
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06); }
+        .btn:active { transform: translateY(0px); }
+        .btn-success {
+            background: linear-gradient(135deg, #7a6a4a, #9a8a6a);
+            color: #fcf6e8;
+            border-color: #8a7a5a;
+            box-shadow: 0 4px 16px rgba(122, 106, 74, 0.25);
+        }
+        .btn-success:hover { box-shadow: 0 8px 24px rgba(122, 106, 74, 0.35); }
+        .btn-outline {
+            background: transparent;
+            border: 2px solid #8a7a5a;
+            color: #6a5a3a;
+        }
+        .btn-outline:hover { background: #8a7a5a; color: #fcf6e8; }
+        .btn-danger {
+            background: linear-gradient(135deg, #b07050, #d09070);
+            color: #fcf6e8;
+            border-color: #b08060;
+            box-shadow: 0 4px 16px rgba(176, 112, 80, 0.2);
+        }
+        .btn-danger:hover { box-shadow: 0 8px 24px rgba(176, 112, 80, 0.3); }
+        .btn-warning {
+            background: linear-gradient(135deg, #b09a50, #d0ba70);
+            color: #2d2a1a;
+            border-color: #b0a060;
+            box-shadow: 0 4px 16px rgba(176, 154, 80, 0.2);
+        }
+        .btn-warning:hover { box-shadow: 0 8px 24px rgba(176, 154, 80, 0.3); }
+        .btn-sm { padding: 6px 16px; font-size: 13px; border-radius: 40px; }
+
+        .form-card {
+            background: rgba(255, 248, 235, 0.5);
+            backdrop-filter: blur(4px);
+            border-radius: 32px;
+            padding: 28px 32px;
+            margin-bottom: 28px;
+            border: 1px solid rgba(200, 170, 140, 0.2);
+            box-shadow: inset 0 2px 8px rgba(255, 240, 210, 0.4), 0 8px 24px rgba(80, 60, 40, 0.06);
+        }
+        .form-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+            align-items: flex-end;
+        }
+        .form-group {
+            flex: 1 1 160px;
+            min-width: 140px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            font-family: 'Playfair Display', serif;
+            color: #6a5a4a;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 12px 18px;
+            border: 2px solid rgba(180, 150, 120, 0.25);
+            border-radius: 40px;
+            font-size: 15px;
+            font-family: 'Georgia', serif;
+            background: rgba(255, 252, 245, 0.6);
+            backdrop-filter: blur(4px);
+            transition: all 0.25s ease;
+            color: #3d2e1e;
+            box-shadow: inset 0 1px 4px rgba(0,0,0,0.02);
+        }
+        .form-group input:focus,
+        .form-group select:focus {
+            border-color: #8a7a5a;
+            outline: none;
+            box-shadow: 0 0 0 4px rgba(138, 122, 90, 0.15);
+            background: #fffcf5;
+        }
+        .form-group input::placeholder {
+            color: #aa9a8a;
+            font-style: italic;
+        }
+        .form-group .price-display {
+            margin-top: 8px;
+            font-size: 16px;
+            color: #5a4020;
+            font-weight: 600;
+            background: rgba(255, 248, 235, 0.5);
+            padding: 8px 16px;
+            border-radius: 40px;
+            text-align: center;
+            border: 1px solid rgba(200, 180, 160, 0.2);
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+        .file-input-wrapper input[type="file"] {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+        .file-input-wrapper .file-label {
+            display: block;
+            padding: 12px 18px;
+            border: 2px dashed rgba(180, 150, 120, 0.4);
+            border-radius: 40px;
+            text-align: center;
+            background: rgba(255, 252, 245, 0.3);
+            color: #6a5a4a;
+            font-family: 'Georgia', serif;
+            font-style: italic;
+            transition: 0.2s;
+            cursor: pointer;
+        }
+        .file-input-wrapper .file-label:hover {
+            background: rgba(255, 252, 245, 0.6);
+            border-color: #8a7a5a;
+        }
+        .photo-preview {
+            margin-top: 8px;
+            text-align: center;
+        }
+        .photo-preview img {
+            max-width: 80px;
+            max-height: 80px;
+            border-radius: 50%;
+            border: 2px solid #8a7a5a;
+            padding: 2px;
+            background: #fffcf5;
+            object-fit: cover;
+        }
+
+        .filter-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: center;
+            background: rgba(255, 248, 235, 0.4);
+            backdrop-filter: blur(4px);
+            padding: 14px 24px;
+            border-radius: 60px;
+            margin-bottom: 22px;
+            border: 1px solid rgba(200, 180, 160, 0.2);
+        }
+        .filter-row label {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 15px;
+            font-family: 'Playfair Display', serif;
+            color: #5a4a3a;
+        }
+        .filter-row input[type="date"] {
+            padding: 8px 16px;
+            border-radius: 40px;
+            border: 2px solid rgba(180, 160, 140, 0.25);
+            background: rgba(255, 252, 245, 0.5);
+            font-family: 'Georgia', serif;
+            font-size: 14px;
+        }
+        .filter-row input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: #8a7a5a;
+        }
+
+        .search-box {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 26px;
+        }
+        .search-box input {
+            flex: 1 1 260px;
+            padding: 12px 22px;
+            border-radius: 60px;
+            border: 2px solid rgba(180, 160, 140, 0.2);
+            font-size: 15px;
+            font-family: 'Georgia', serif;
+            background: rgba(255, 252, 245, 0.4);
+            backdrop-filter: blur(4px);
+            transition: all 0.2s;
+        }
+        .search-box input:focus {
+            border-color: #8a7a5a;
+            box-shadow: 0 0 0 4px rgba(138, 122, 90, 0.12);
+            outline: none;
+        }
+
+        .total-badge {
+            font-family: 'Playfair Display', serif;
+            background: linear-gradient(135deg, #7a6a4a, #9a8a6a);
+            color: #fcf6e8;
+            padding: 6px 20px;
+            border-radius: 60px;
+            font-size: 15px;
+            font-weight: 600;
+            margin-left: auto;
+            border: 1px solid rgba(255, 240, 210, 0.2);
+        }
+
+        .table-wrapper {
+            border-radius: 32px;
+            overflow: hidden;
+            border: 1px solid rgba(200, 180, 160, 0.2);
+            background: rgba(255, 248, 235, 0.2);
+            backdrop-filter: blur(4px);
+            margin-top: 8px;
+            box-shadow: inset 0 2px 8px rgba(255, 240, 210, 0.2);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+            font-family: 'Georgia', serif;
+        }
+        thead {
+            background: rgba(138, 122, 90, 0.08);
+            backdrop-filter: blur(8px);
+        }
+        th {
+            padding: 18px 18px;
+            text-align: left;
+            font-weight: 600;
+            font-family: 'Playfair Display', serif;
+            color: #5a4a3a;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid rgba(180, 160, 140, 0.15);
+        }
+        td {
+            padding: 14px 18px;
+            border-bottom: 1px solid rgba(180, 160, 140, 0.08);
+            vertical-align: middle;
+            background: rgba(255, 248, 235, 0.1);
+        }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: rgba(255, 248, 235, 0.4); }
+
+        .group-header td {
+            background: rgba(138, 122, 90, 0.06);
+            font-weight: 700;
+            font-family: 'Playfair Display', serif;
+            color: #5a4a3a;
+            padding: 12px 18px;
+            border-bottom: 2px solid rgba(138, 122, 90, 0.12);
+        }
+
+        .photo-thumb {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #b8a080;
+            background: #fcf6e8;
+            cursor: pointer;
+            transition: transform 0.2s;
+            display: block;
+        }
+        .photo-thumb:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .no-photo {
+            display: inline-block;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: #e8ddd0;
+            color: #9a8a7a;
+            text-align: center;
+            line-height: 50px;
+            font-size: 20px;
+            border: 2px dashed #b8a080;
+        }
+
+        .empty-msg {
+            text-align: center;
+            padding: 48px 20px;
+            color: #9a8a7a;
+            font-size: 18px;
+            font-style: italic;
+            font-family: 'Playfair Display', serif;
+        }
+
+        .tag-scheduled, .tag-sent {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 14px;
+            border-radius: 30px;
+            display: inline-block;
+            margin-left: 6px;
+            font-family: 'Playfair Display', serif;
+            border: 1px solid rgba(0,0,0,0.05);
+        }
+        .tag-scheduled { background: #f0e8d0; color: #7a6a3a; }
+        .tag-sent { background: #d4e0c0; color: #3a5a2a; }
+
+        .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+        .notify-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+
+        .price-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: 'Georgia', serif;
+            font-size: 15px;
+            margin-top: 10px;
+        }
+        .price-table th {
+            font-family: 'Playfair Display', serif;
+            background: rgba(138, 122, 90, 0.08);
+            padding: 14px 18px;
+            text-align: left;
+            border-bottom: 2px solid rgba(180, 160, 140, 0.2);
+            color: #4a3a2a;
+        }
+        .price-table td {
+            padding: 12px 18px;
+            border-bottom: 1px solid rgba(180, 160, 140, 0.08);
+            background: rgba(255, 248, 235, 0.1);
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .price-table td:hover {
+            background: rgba(255, 248, 235, 0.4);
+        }
+        .price-table .price {
+            font-weight: 600;
+            color: #5a4020;
+        }
+
+        .price-promo {
+            margin-top: 30px;
+            padding: 20px 24px;
+            background: rgba(255, 248, 235, 0.4);
+            border-radius: 32px;
+            border: 1px solid rgba(200, 180, 160, 0.15);
+        }
+        .price-promo h3 {
+            font-family: 'Playfair Display', serif;
+            font-size: 24px;
+            color: #4a3a2a;
+            margin-bottom: 16px;
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(30, 20, 10, 0.4);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+        .modal-overlay.active { display: flex; }
+
+        .modal-box {
+            background: rgba(255, 248, 235, 0.96);
+            backdrop-filter: blur(16px);
+            max-width: 520px;
+            width: 100%;
+            padding: 36px 40px;
+            border-radius: 48px;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.15);
+            position: relative;
+            animation: modalFade 0.3s ease;
+            border: 1px solid rgba(200, 180, 160, 0.3);
+        }
+        @keyframes modalFade {
+            from { opacity: 0; transform: scale(0.96) translateY(20px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .modal-close {
+            position: absolute;
+            right: 24px;
+            top: 18px;
+            font-size: 30px;
+            color: #9a8a7a;
+            cursor: pointer;
+            transition: 0.2s;
+            line-height: 1;
+            font-family: 'Georgia', serif;
+        }
+        .modal-close:hover {
+            color: #4a3a2a;
+            transform: rotate(90deg);
+        }
+        .modal-box h3 {
+            font-family: 'Playfair Display', serif;
+            font-size: 24px;
+            font-weight: 700;
+            color: #4a3a2a;
+            margin-bottom: 16px;
+        }
+        .modal-box .modal-body {
+            font-size: 15px;
+            line-height: 1.6;
+            color: #3d2e1e;
+            margin-bottom: 16px;
+        }
+        .modal-box .modal-body p {
+            margin-bottom: 8px;
+        }
+        .modal-box .modal-body strong {
+            color: #5a4020;
+        }
+
+        .modal-box .btn-group {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .modal-box .btn-group .btn { flex: 1; min-width: 120px; }
+
+        .modal-photo {
+            text-align: center;
+            margin: 16px 0;
+        }
+        .modal-photo img {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 20px;
+            border: 3px solid #b8a080;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+        }
+
+        /* Стили для контактов */
+        .contacts-card {
+            max-width: 600px;
+            margin: 0 auto;
+            text-align: left;
+        }
+        .contacts-card p {
+            margin: 12px 0;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+        .contacts-card strong {
+            color: #5a4020;
+            font-weight: 600;
+        }
+        .contacts-card a {
+            color: #7a6a4a;
+            text-decoration: none;
+            border-bottom: 1px dashed #b8a080;
+            transition: 0.2s;
+        }
+        .contacts-card a:hover {
+            color: #5a4020;
+            border-bottom-color: #5a4020;
+        }
+
+        @media (max-width: 768px) {
+            .container { padding: 20px 16px; border-radius: 32px; }
+            .logo { font-size: 26px; }
+            .logo span { font-size: 18px; }
+            .form-row { flex-direction: column; gap: 14px; }
+            .form-group { flex: 1 1 100%; min-width: 0; }
+            .filter-row { flex-direction: column; align-items: stretch; border-radius: 32px; padding: 16px; }
+            .filter-row label { flex-wrap: wrap; }
+            .search-box { flex-direction: column; align-items: stretch; }
+            .total-badge { margin-left: 0; text-align: center; }
+            .table-wrapper { border-radius: 20px; overflow-x: auto; }
+            td, th { padding: 10px 12px; font-size: 13px; }
+            .btn-sm { font-size: 12px; padding: 4px 10px; }
+            .modal-box { padding: 24px 20px; margin: 12px; }
+            .photo-thumb { width: 40px; height: 40px; }
+            .no-photo { width: 40px; height: 40px; line-height: 40px; font-size: 16px; }
+            .home-title { font-size: 28px; }
+            .home-grid { grid-template-columns: 1fr; }
+            .promo-grid { grid-template-columns: 1fr; }
+            .contacts-card { max-width: 100%; }
+        }
+        @media (max-width: 480px) {
+            .logo { font-size: 22px; }
+            .studio-badge { font-size: 13px; padding: 6px 16px; }
+            .btn { font-size: 14px; padding: 10px 18px; }
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .form-card, .filter-row, .search-box, .table-wrapper, .home-card, .tips, .promo-card {
+            animation: fadeInUp 0.6s ease forwards;
+        }
+        .table-wrapper tr {
+            animation: fadeInUp 0.3s ease forwards;
+            opacity: 0;
+        }
+        .table-wrapper tr:nth-child(1) { animation-delay: 0.05s; }
+        .table-wrapper tr:nth-child(2) { animation-delay: 0.10s; }
+        .table-wrapper tr:nth-child(3) { animation-delay: 0.15s; }
+        .table-wrapper tr:nth-child(4) { animation-delay: 0.20s; }
+        .table-wrapper tr:nth-child(5) { animation-delay: 0.25s; }
+        .table-wrapper tr:nth-child(6) { animation-delay: 0.30s; }
+        .table-wrapper tr:nth-child(7) { animation-delay: 0.35s; }
+        .table-wrapper tr:nth-child(8) { animation-delay: 0.40s; }
+        .table-wrapper tr:nth-child(9) { animation-delay: 0.45s; }
+        .table-wrapper tr:nth-child(10) { animation-delay: 0.50s; }
+    </style>
+</head>
+<body>
+
+    <!-- ДЕКОРАТИВНЫЕ SVG (опущены для краткости, но они должны быть в полном коде) -->
+
+    <!-- ===== ОСНОВНОЙ КОНТЕНТ ===== -->
+    <div class="container" id="app">
+        <header class="app-header">
+            <div class="logo">🌿 Mell Studio <span>запись клиентов</span></div>
+            <div class="nav">
+                <button class="btn active" data-section="home">Главная</button>
+                <button class="btn" data-section="records">Записи</button>
+                <button class="btn" data-section="prices">Прайс</button>
+                <button class="btn" data-section="contacts">Контакты</button>
+                <button class="btn btn-auth" id="authBtn">Вход</button>
+            </div>
+            <div class="studio-badge">✨ Лазерная эпиляция &amp; коррекция фигуры</div>
+        </header>
+
+        <!-- ===== ГЛАВНАЯ ===== -->
+        <section id="home" class="section active">
+            <h2 class="home-title">Добро пожаловать в Mell Studio</h2>
+            <p class="home-subtitle">Итальянский шарм и современные технологии для вашей красоты</p>
+
+            <div class="home-grid">
+                <div class="home-card">
+                    <h3>⚡ Лазерная эпиляция</h3>
+                    <ul>
+                        <li>Безболезненно и эффективно</li>
+                        <li>Долгосрочный результат (до 90% волос уходит)</li>
+                        <li>Подходит для всех типов кожи</li>
+                        <li>Безопасно и гипоаллергенно</li>
+                    </ul>
+                </div>
+                <div class="home-card">
+                    <h3>🌀 Кавитация</h3>
+                    <ul>
+                        <li>Безоперационное удаление жира</li>
+                        <li>Моделирование фигуры</li>
+                        <li>Безболезненно, без реабилитации</li>
+                        <li>Улучшает лимфодренаж и тонус кожи</li>
+                    </ul>
+                </div>
+                <div class="home-card">
+                    <h3>💆 LPG-массаж</h3>
+                    <ul>
+                        <li>Глубокое воздействие на жировые отложения</li>
+                        <li>Улучшает кровообращение и лимфоток</li>
+                        <li>Подтягивает кожу, уменьшает целлюлит</li>
+                        <li>Релаксирующий и восстанавливающий эффект</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Акции -->
+            <div style="margin-top:30px;">
+                <h3 style="font-family:'Playfair Display',serif; font-size:28px; color:#4a3a2a; text-align:center; margin-bottom:10px;">🔥 Специальные предложения</h3>
+                <div class="promo-grid">
+                    <div class="promo-card" data-service="Лазер все тело" data-price="10800" onclick="applyPromo(this)">
+                        <span class="promo-badge">🔥 Скидка 10%</span>
+                        <h4>Лазер всё тело</h4>
+                        <p>При записи до конца месяца</p>
+                        <p><span class="price-old">12 000 ₽</span> <span class="price-new">10 800 ₽</span></p>
+                    </div>
+                    <div class="promo-card" data-service="Кавитация (1 зона)" data-price="11000" onclick="applyPromo(this)">
+                        <span class="promo-badge">🎉 Пакет</span>
+                        <h4>3 зоны кавитации</h4>
+                        <p>Экономия 25%</p>
+                        <p><span class="price-old">13 500 ₽</span> <span class="price-new">11 000 ₽</span></p>
+                    </div>
+                    <div class="promo-card" data-service="LPG-массаж (1 сеанс)" data-price="7000" onclick="applyPromo(this)">
+                        <span class="promo-badge">💎 Комбо</span>
+                        <h4>LPG + Кавитация</h4>
+                        <p>Вместо 8 300 ₽</p>
+                        <p><span class="price-old">8 300 ₽</span> <span class="price-new">7 000 ₽</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tips">
+                <h3>🌿 Советы по уходу за кожей после процедур</h3>
+                <p><strong>После лазерной эпиляции:</strong> избегайте солнечных лучей, используйте увлажняющие кремы с пантенолом, не посещайте сауну и бассейн 2–3 дня.</p>
+                <p><strong>После кавитации:</strong> пейте больше воды, носите компрессионное бельё, исключите алкоголь и острую пищу на сутки.</p>
+                <p><strong>После LPG-массажа:</strong> пейте воду, избегайте тяжёлой пищи, для усиления эффекта рекомендуется курс из 10–15 сеансов.</p>
+                <p style="margin-top:12px; font-style:italic; color:#6a5a4a;">Все процедуры проводятся с учётом индивидуальных особенностей. Перед сеансом обязательна консультация специалиста.</p>
+            </div>
+
+            <div style="text-align:center; margin-top:30px;">
+                <button class="btn btn-success" onclick="switchSection('records')">📋 Записаться на процедуру</button>
+            </div>
+        </section>
+
+        <!-- ===== ЗАПИСИ ===== -->
+        <section id="records" class="section">
+            <div class="form-card">
+                <form id="clientForm">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="name">Имя *</label>
+                            <input type="text" id="name" placeholder="Иван Петров" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="phone">Телефон</label>
+                            <input type="tel" id="phone" placeholder="+7 999 123-45-67">
+                        </div>
+                        <div class="form-group">
+                            <label for="email">Email</label>
+                            <input type="email" id="email" placeholder="ivan@example.com">
+                        </div>
+                        <div class="form-group">
+                            <label for="service">Услуга</label>
+                            <select id="serviceSelect"></select>
+                            <div class="price-display" id="priceDisplay">Стоимость: 0 ₽</div>
+                        </div>
+                        <div class="form-group">
+                            <label for="date">Дата записи</label>
+                            <input type="date" id="date">
+                        </div>
+                        <div class="form-group">
+                            <label for="time">Время</label>
+                            <select id="timeSelect"></select>
+                        </div>
+                        <div class="form-group" id="notifyFieldGroup" style="display:none;">
+                            <label for="notifyDatetime">Уведомить в</label>
+                            <input type="datetime-local" id="notifyDatetime">
+                        </div>
+                        <div class="form-group">
+                            <label>Фото клиента</label>
+                            <div class="file-input-wrapper">
+                                <span class="file-label" id="fileLabel">📷 Выберите фото</span>
+                                <input type="file" id="photoInput" accept="image/*">
+                            </div>
+                            <div class="photo-preview" id="photoPreview"></div>
+                        </div>
+                        <div class="form-group" style="flex: 0 0 auto;">
+                            <div class="btn-group">
+                                <button type="submit" class="btn btn-success" id="submitBtn">📝 Записаться</button>
+                                <button type="button" class="btn btn-outline" id="cancelBtn" style="display:none;">Отмена</button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <div id="adminPanel" style="display:none;">
+                <div class="filter-row">
+                    <label>
+                        📅 Фильтр по дате
+                        <input type="date" id="filterDate">
+                        <button class="btn btn-sm" id="applyFilterBtn">Применить</button>
+                        <button class="btn btn-sm btn-outline" id="clearFilterBtn">Сбросить</button>
+                    </label>
+                    <label>
+                        <input type="checkbox" id="groupByDateCheck"> Группировать по дате
+                    </label>
+                </div>
+                <div class="search-box">
+                    <input type="text" id="searchInput" placeholder="🔍 Поиск по имени, телефону, email..." />
+                    <button class="btn" id="clearSearchBtn">✖ Очистить</button>
+                    <span class="total-badge" id="totalClients">Всего: 0</span>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Фото</th>
+                                <th>#</th>
+                                <th>Имя</th>
+                                <th>Телефон</th>
+                                <th>Email</th>
+                                <th>Услуга</th>
+                                <th>Дата</th>
+                                <th>Время</th>
+                                <th>Сумма (₽)</th>
+                                <th>Уведомить</th>
+                                <th>Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clientTableBody"></tbody>
+                    </table>
+                </div>
+                <div id="emptyMessage" class="empty-msg">🌱 Нет клиентов. Добавьте первого!</div>
+            </div>
+
+            <!-- Сообщение после успешной записи -->
+            <div id="clientMessage" style="display:none; text-align:center; padding:30px; background: rgba(255,248,235,0.5); border-radius:32px; margin-top:20px;">
+                <h3 style="font-family:'Playfair Display',serif; color:#4a3a2a;">✅ Вы успешно записаны! Ждем Вас!</h3>
+                <p style="color:#6a5a4a; font-size:18px;">Мы подтвердим запись в ближайшее время.</p>
+            </div>
+        </section>
+
+        <!-- ===== ПРАЙС ===== -->
+        <section id="prices" class="section">
+            <h2 style="font-family:'Playfair Display',serif; font-size:32px; color:#4a3a2a; text-align:center; margin-bottom:20px;">Наши цены</h2>
+            <p style="text-align:center; font-style:italic; color:#7a6a5a; margin-bottom:24px;">Стоимость процедур указана за один сеанс<br><small style="font-size:13px;">Нажмите на строку с услугой для подробной информации</small></p>
+            <div class="table-wrapper">
+                <table class="price-table">
+                    <thead><tr><th>Услуга</th><th>Цена (₽)</th></tr></thead>
+                    <tbody id="priceTableBody"></tbody>
+                </table>
+            </div>
+
+            <!-- Акции в прайсе -->
+            <div class="price-promo">
+                <h3>🎁 Акции и специальные предложения</h3>
+                <div class="promo-grid" style="margin-top:10px;">
+                    <div class="promo-card" data-service="Лазер все тело" data-price="10800" onclick="applyPromo(this)">
+                        <span class="promo-badge">🔥 Скидка 10%</span>
+                        <h4>Лазер всё тело</h4>
+                        <p>При записи до конца месяца</p>
+                        <p><span class="price-old">12 000 ₽</span> <span class="price-new">10 800 ₽</span></p>
+                    </div>
+                    <div class="promo-card" data-service="Кавитация (1 зона)" data-price="11000" onclick="applyPromo(this)">
+                        <span class="promo-badge">🎉 Пакет</span>
+                        <h4>3 зоны кавитации</h4>
+                        <p>Экономия 25%</p>
+                        <p><span class="price-old">13 500 ₽</span> <span class="price-new">11 000 ₽</span></p>
+                    </div>
+                    <div class="promo-card" data-service="LPG-массаж (1 сеанс)" data-price="7000" onclick="applyPromo(this)">
+                        <span class="promo-badge">💎 Комбо</span>
+                        <h4>LPG + Кавитация</h4>
+                        <p>Вместо 8 300 ₽</p>
+                        <p><span class="price-old">8 300 ₽</span> <span class="price-new">7 000 ₽</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <div style="text-align:center; margin-top:30px;">
+                <button class="btn btn-success" onclick="switchSection('records')">📋 Записаться на процедуру</button>
+            </div>
+        </section>
+
+        <!-- ===== КОНТАКТЫ ===== -->
+        <section id="contacts" class="section">
+            <h2 style="font-family:'Playfair Display',serif; font-size:32px; color:#4a3a2a; text-align:center; margin-bottom:20px;">Контакты</h2>
+            <div class="home-card contacts-card">
+                <p><strong>Главный мастер:</strong> Магиярова Виктория Александровна</p>
+                <p><strong>Телефон:</strong> <a href="tel:+79869681513">8 (986) 968-15-13</a></p>
+                <p><strong>Адрес:</strong> Республика Башкортостан, Уфа, микрорайон Сипайлово-9, ул. Баязита Бикбая д. 17</p>
+                <p><strong>Почта:</strong> <a href="mailto:v.sandra.vv@mail.ru">v.sandra.vv@mail.ru</a></p>
+            </div>
+        </section>
+    </div>
+
+    <!-- Модалки -->
+    <div class="modal-overlay" id="authModal">
+        <div class="modal-box">
+            <span class="modal-close" id="authModalClose">&times;</span>
+            <h3>🔐 Вход администратора</h3>
+            <form id="authForm" style="margin-top:20px;">
+                <div class="form-group">
+                    <label for="password">Пароль</label>
+                    <input type="password" id="password" placeholder="Введите пароль" style="width:100%;">
+                </div>
+                <div style="margin-top:20px; text-align:center;">
+                    <button type="submit" class="btn btn-success">Войти</button>
+                </div>
+            </form>
+            <div id="authError" style="color:#b07050; margin-top:10px; display:none;">Неверный пароль</div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="notificationModal">
+        <div class="modal-box">
+            <span class="modal-close" id="modalClose">&times;</span>
+            <h3 id="modalTitle">📨 Уведомление</h3>
+            <div class="modal-photo" id="modalPhotoContainer" style="display:none;">
+                <img id="modalPhotoImg" src="" alt="Фото клиента">
+            </div>
+            <div class="message" id="modalMessage"></div>
+            <div class="btn-group">
+                <button class="btn btn-copy" id="modalCopyBtn">📋 Копировать</button>
+                <button class="btn btn-success" id="modalSendBtn">📤 Отправить</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="infoModal">
+        <div class="modal-box">
+            <span class="modal-close" id="infoModalClose">&times;</span>
+            <h3 id="infoModalTitle">Информация о процедуре</h3>
+            <div class="modal-body" id="infoModalBody"></div>
+            <div class="btn-group">
+                <button class="btn btn-success" onclick="closeInfoModal()">Закрыть</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===== Firebase Config =====
+        const firebaseConfig = {
+            apiKey: "AIzaSyBh8iy3KERu_xVC2QZz82cazBJ_Jih4xdM",
+            authDomain: "clients-app-b0b13.firebaseapp.com",
+            databaseURL: "https://clients-app-b0b13-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "clients-app-b0b13",
+            storageBucket: "clients-app-b0b13.firebasestorage.app",
+            messagingSenderId: "492289150075",
+            appId: "1:492289150075:web:910baa4075be9f90aba6de",
+            measurementId: "G-7G1F91PHJP"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        // ===== Данные услуг с ценами и описаниями =====
+        const SERVICES = [
+            { 
+                name: 'Лазер зона бикини', 
+                price: 3500,
+                description: 'Безболезненное удаление нежелательных волос в зоне бикини. Используется современный диодный лазер. Процедура занимает 15–20 минут. Рекомендуется курс из 4–6 сеансов для полного удаления волос.',
+                contraindications: 'Беременность, кормление грудью, онкология, заболевания кожи в зоне обработки, загар менее 2 недель назад.'
+            },
+            { 
+                name: 'Лазер зона подмышки', 
+                price: 2200,
+                description: 'Эффективное удаление волос в подмышечных впадинах. Процедура занимает 10–15 минут. Практически безболезненно. Результат заметен после первого сеанса.',
+                contraindications: 'Беременность, кормление грудью, онкология, заболевания кожи в зоне обработки, загар менее 2 недель назад.'
+            },
+            { 
+                name: 'Лазер зона ноги', 
+                price: 5900,
+                description: 'Полное удаление волос на ногах (голень, бёдра, колени). Время процедуры — 40–60 минут. Длительный эффект, гладкая кожа надолго.',
+                contraindications: 'Беременность, кормление грудью, онкология, заболевания кожи в зоне обработки, загар менее 2 недель назад.'
+            },
+            { 
+                name: 'Лазер зона руки', 
+                price: 4200,
+                description: 'Удаление волос на руках (от плеча до кисти). Процедура длится 30–40 минут. Подходит для любого типа кожи и волос.',
+                contraindications: 'Беременность, кормление грудью, онкология, заболевания кожи в зоне обработки, загар менее 2 недель назад.'
+            },
+            { 
+                name: 'Лазер все тело', 
+                price: 12000,
+                description: 'Комплексная процедура: удаление волос на всех зонах тела. Экономия до 20% по сравнению с отдельными зонами. Время сеанса — до 2 часов.',
+                contraindications: 'Беременность, кормление грудью, онкология, заболевания кожи в зоне обработки, загар менее 2 недель назад.'
+            },
+            { 
+                name: 'Кавитация (1 зона)', 
+                price: 4500,
+                description: 'Безоперационное разрушение жировых клеток с помощью ультразвука. Одна зона — живот, бёдра или ягодицы. Безболезненно, без реабилитации.',
+                contraindications: 'Беременность, онкология, заболевания печени и почек, тромбофлебит, наличие кардиостимулятора.'
+            },
+            { 
+                name: 'LPG-массаж (1 сеанс)', 
+                price: 3800,
+                description: 'Аппаратный массаж для моделирования фигуры и борьбы с целлюлитом. Улучшает лимфоток, подтягивает кожу. Рекомендуется курс из 10–15 сеансов.',
+                contraindications: 'Беременность, онкология, тромбофлебит, воспалительные заболевания, варикозное расширение вен.'
+            }
+        ];
+
+        // ===== Аутентификация =====
+        const ADMIN_PASSWORD = 'admin123';
+        let isAdmin = false;
+
+        const authBtn = document.getElementById('authBtn');
+        const authModal = document.getElementById('authModal');
+        const authModalClose = document.getElementById('authModalClose');
+        const authForm = document.getElementById('authForm');
+        const passwordInput = document.getElementById('password');
+        const authError = document.getElementById('authError');
+
+        const adminPanel = document.getElementById('adminPanel');
+        const clientMessage = document.getElementById('clientMessage');
+        const notifyField = document.getElementById('notifyFieldGroup');
+        const submitBtn = document.getElementById('submitBtn');
+        const filterRow = document.querySelector('.filter-row');
+        const searchBox = document.querySelector('.search-box');
+
+        function setAdminMode(admin) {
+            isAdmin = admin;
+            if (admin) {
+                adminPanel.style.display = 'block';
+                notifyField.style.display = 'block';
+                submitBtn.textContent = '➕ Добавить';
+                authBtn.textContent = 'Выйти';
+                authBtn.classList.remove('btn-auth');
+                authBtn.classList.add('logout');
+                clientMessage.style.display = 'none';
+                filterRow.style.display = 'flex';
+                searchBox.style.display = 'flex';
+                listenClients();
+            } else {
+                adminPanel.style.display = 'none';
+                notifyField.style.display = 'none';
+                submitBtn.textContent = '📝 Записаться';
+                authBtn.textContent = 'Вход';
+                authBtn.classList.remove('logout');
+                authBtn.classList.add('btn-auth');
+                clientMessage.style.display = 'none';
+                filterRow.style.display = 'none';
+                searchBox.style.display = 'none';
+                document.getElementById('clientTableBody').innerHTML = '';
+                document.getElementById('emptyMessage').style.display = 'none';
+                document.getElementById('totalClients').textContent = 'Всего: 0';
+                database.ref('clients').off();
+            }
+        }
+
+        function checkSession() {
+            const saved = sessionStorage.getItem('adminSession');
+            if (saved === 'true') {
+                setAdminMode(true);
+            } else {
+                setAdminMode(false);
+            }
+        }
+
+        authForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const pass = passwordInput.value.trim();
+            if (pass === ADMIN_PASSWORD) {
+                sessionStorage.setItem('adminSession', 'true');
+                authModal.classList.remove('active');
+                passwordInput.value = '';
+                authError.style.display = 'none';
+                setAdminMode(true);
+                switchSection('records');
+            } else {
+                authError.style.display = 'block';
+            }
+        });
+
+        authBtn.addEventListener('click', function() {
+            if (isAdmin) {
+                sessionStorage.removeItem('adminSession');
+                setAdminMode(false);
+                authModal.classList.remove('active');
+                switchSection('home');
+            } else {
+                authModal.classList.add('active');
+                passwordInput.value = '';
+                authError.style.display = 'none';
+            }
+        });
+
+        authModalClose.addEventListener('click', function() {
+            authModal.classList.remove('active');
+        });
+        authModal.addEventListener('click', function(e) {
+            if (e.target === authModal) authModal.classList.remove('active');
+        });
+
+        // ===== Навигация =====
+        function switchSection(sectionId) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.getElementById(sectionId).classList.add('active');
+            document.querySelectorAll('.nav .btn[data-section]').forEach(b => b.classList.remove('active'));
+            document.querySelector(`.nav .btn[data-section="${sectionId}"]`).classList.add('active');
+        }
+
+        document.querySelectorAll('.nav .btn[data-section]').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const section = this.dataset.section;
+                if (section) switchSection(section);
+            });
+        });
+
+        // ===== Информация о процедуре =====
+        const infoModal = document.getElementById('infoModal');
+        const infoModalClose = document.getElementById('infoModalClose');
+        const infoModalTitle = document.getElementById('infoModalTitle');
+        const infoModalBody = document.getElementById('infoModalBody');
+
+        function showInfoModal(service) {
+            infoModalTitle.textContent = service.name;
+            let html = `<p><strong>Описание:</strong> ${service.description}</p>`;
+            if (service.contraindications) {
+                html += `<p><strong>Противопоказания:</strong> ${service.contraindications}</p>`;
+            }
+            infoModalBody.innerHTML = html;
+            infoModal.classList.add('active');
+        }
+
+        function closeInfoModal() {
+            infoModal.classList.remove('active');
+        }
+
+        infoModalClose.addEventListener('click', closeInfoModal);
+        infoModal.addEventListener('click', function(e) {
+            if (e.target === infoModal) closeInfoModal();
+        });
+
+        // ===== Заполнение прайс-таблицы =====
+        function renderPriceTable() {
+            const tbody = document.getElementById('priceTableBody');
+            tbody.innerHTML = '';
+            SERVICES.forEach(s => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${s.name}</td><td class="price">${s.price} ₽</td>`;
+                tr.addEventListener('click', function() {
+                    showInfoModal(s);
+                });
+                tbody.appendChild(tr);
+            });
+        }
+
+        // ===== Работа с услугами и ценами =====
+        const serviceSelect = document.getElementById('serviceSelect');
+        const priceDisplay = document.getElementById('priceDisplay');
+        let overridePrice = null;
+
+        function populateServices(selectedService) {
+            serviceSelect.innerHTML = '';
+            SERVICES.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.name;
+                opt.textContent = `${s.name} — ${s.price} ₽`;
+                if (s.name === selectedService) opt.selected = true;
+                serviceSelect.appendChild(opt);
+            });
+            updatePriceDisplay();
+        }
+
+        function updatePriceDisplay() {
+            let price = 0;
+            if (overridePrice !== null) {
+                price = overridePrice;
+            } else {
+                const selectedName = serviceSelect.value;
+                const service = SERVICES.find(s => s.name === selectedName);
+                if (service) price = service.price;
+            }
+            priceDisplay.textContent = `Стоимость: ${price} ₽`;
+        }
+
+        serviceSelect.addEventListener('change', function() {
+            overridePrice = null;
+            updatePriceDisplay();
+        });
+
+        // ===== Функция для акций =====
+        function applyPromo(element) {
+            const service = element.dataset.service;
+            const price = parseInt(element.dataset.price, 10);
+            if (!service || isNaN(price)) return;
+            switchSection('records');
+            populateServices(service);
+            overridePrice = price;
+            updatePriceDisplay();
+            document.querySelector('.form-card').scrollIntoView({ behavior: 'smooth' });
+            const dateInput = document.getElementById('date');
+            if (!dateInput.value) {
+                dateInput.value = new Date().toISOString().split('T')[0];
+                const event = new Event('change');
+                dateInput.dispatchEvent(event);
+            }
+        }
+        window.applyPromo = applyPromo;
+
+        // ===== Доступные времена =====
+        const ALL_TIMES = [];
+        for (let h = 9; h <= 21; h++) {
+            const hh = String(h).padStart(2, '0');
+            ALL_TIMES.push(hh + ':00');
+            if (h < 21) {
+                ALL_TIMES.push(hh + ':30');
+            }
+        }
+
+        const timeSelect = document.getElementById('timeSelect');
+
+        function getBookedTimes(dateStr) {
+            return new Promise((resolve) => {
+                if (!dateStr) {
+                    resolve([]);
+                    return;
+                }
+                database.ref('clients')
+                    .orderByChild('date')
+                    .equalTo(dateStr)
+                    .once('value')
+                    .then(snapshot => {
+                        const data = snapshot.val();
+                        if (!data) {
+                            resolve([]);
+                            return;
+                        }
+                        const booked = [];
+                        Object.keys(data).forEach(key => {
+                            const record = data[key];
+                            if (record.time) {
+                                booked.push(record.time);
+                            }
+                        });
+                        resolve(booked);
+                    })
+                    .catch(() => resolve([]));
+            });
+        }
+
+        function updateTimeSelect(selectedTime = null) {
+            const dateVal = document.getElementById('date').value;
+            if (!dateVal) {
+                populateTimeSelect(ALL_TIMES, selectedTime);
+                return;
+            }
+            getBookedTimes(dateVal).then(booked => {
+                let available = ALL_TIMES.filter(t => !booked.includes(t));
+                if (selectedTime && !available.includes(selectedTime)) {
+                    available.push(selectedTime);
+                    available.sort();
+                }
+                populateTimeSelect(available, selectedTime);
+            });
+        }
+
+        function populateTimeSelect(times, selectedTime) {
+            timeSelect.innerHTML = '';
+            if (times.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = '';
+                opt.textContent = 'Нет свободного времени';
+                timeSelect.appendChild(opt);
+                return;
+            }
+            times.forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t;
+                opt.textContent = t;
+                if (t === selectedTime) {
+                    opt.selected = true;
+                }
+                timeSelect.appendChild(opt);
+            });
+            if (!selectedTime && timeSelect.options.length > 0) {
+                timeSelect.selectedIndex = 0;
+            }
+        }
+
+        document.getElementById('date').addEventListener('change', function() {
+            updateTimeSelect(null);
+        });
+
+        function initTimeSelect() {
+            const dateVal = document.getElementById('date').value;
+            if (dateVal) {
+                updateTimeSelect(null);
+            } else {
+                populateTimeSelect(ALL_TIMES, null);
+            }
+        }
+
+        // ===== Остальные функции (CRUD, уведомления, рендер) =====
+        const form = document.getElementById('clientForm');
+        const nameInput = document.getElementById('name');
+        const phoneInput = document.getElementById('phone');
+        const emailInput = document.getElementById('email');
+        const dateInput = document.getElementById('date');
+        const notifyDatetimeInput = document.getElementById('notifyDatetime');
+        const photoInput = document.getElementById('photoInput');
+        const photoPreview = document.getElementById('photoPreview');
+        const fileLabel = document.getElementById('fileLabel');
+        const cancelBtn = document.getElementById('cancelBtn');
+        const tbody = document.getElementById('clientTableBody');
+        const emptyMsg = document.getElementById('emptyMessage');
+        const searchInput = document.getElementById('searchInput');
+        const clearSearchBtn = document.getElementById('clearSearchBtn');
+        const totalSpan = document.getElementById('totalClients');
+        const filterDateInput = document.getElementById('filterDate');
+        const applyFilterBtn = document.getElementById('applyFilterBtn');
+        const clearFilterBtn = document.getElementById('clearFilterBtn');
+        const groupByDateCheck = document.getElementById('groupByDateCheck');
+
+        const modal = document.getElementById('notificationModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalMessage = document.getElementById('modalMessage');
+        const modalCopyBtn = document.getElementById('modalCopyBtn');
+        const modalSendBtn = document.getElementById('modalSendBtn');
+        const modalClose = document.getElementById('modalClose');
+        const modalPhotoContainer = document.getElementById('modalPhotoContainer');
+        const modalPhotoImg = document.getElementById('modalPhotoImg');
+
+        let clients = [];
+        let editingId = null;
+        let currentNotifyClient = null;
+        let currentNotifyType = '';
+        let checkInterval = null;
+        let filterDate = '';
+        let groupByDate = false;
+        let currentPhotoBase64 = '';
+
+        // --- Обработка фото ---
+        function handlePhoto(file) {
+            if (!file) {
+                currentPhotoBase64 = '';
+                photoPreview.innerHTML = '';
+                fileLabel.textContent = '📷 Выберите фото';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    let width = img.width, height = img.height;
+                    const maxSize = 300;
+                    if (width > height) { if (width > maxSize) { height = height * maxSize / width; width = maxSize; } }
+                    else { if (height > maxSize) { width = width * maxSize / height; height = maxSize; } }
+                    canvas.width = width; canvas.height = height;
+                    ctx.drawImage(img, 0, 0, width, height);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
+                    currentPhotoBase64 = dataUrl;
+                    photoPreview.innerHTML = `<img src="${dataUrl}" alt="Фото">`;
+                    fileLabel.textContent = '📷 Фото загружено';
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        photoInput.addEventListener('change', function() {
+            if (this.files && this.files[0]) handlePhoto(this.files[0]);
+            else { currentPhotoBase64 = ''; photoPreview.innerHTML = ''; fileLabel.textContent = '📷 Выберите фото'; }
+        });
+
+        // --- Firebase слушатель (только для админа) ---
+        function listenClients() {
+            if (!isAdmin) return;
+            database.ref('clients').on('value', snapshot => {
+                const data = snapshot.val();
+                clients = data ? Object.keys(data).map(key => ({ id: key, ...data[key] })) : [];
+                render(searchInput.value, filterDate, groupByDate);
+                checkScheduledNotifications();
+            });
+        }
+
+        // --- CRUD ---
+        function saveClient(clientData, id = null) {
+            Object.keys(clientData).forEach(key => {
+                if (clientData[key] === undefined) {
+                    delete clientData[key];
+                }
+            });
+            const ref = database.ref('clients');
+            return id ? ref.child(id).update(clientData) : ref.push(clientData);
+        }
+
+        function deleteClient(id) {
+            if (!confirm('Удалить клиента?')) return;
+            database.ref('clients/' + id).remove();
+        }
+
+        // --- Валидация ---
+        function validateForm() {
+            if (!nameInput.value.trim()) { alert('Введите имя'); nameInput.focus(); return false; }
+            if (!dateInput.value) { alert('Выберите дату'); dateInput.focus(); return false; }
+            if (!timeSelect.value) { alert('Выберите время'); timeSelect.focus(); return false; }
+            return true;
+        }
+
+        function getFormData() {
+            const selectedService = serviceSelect.value;
+            let price = 0;
+            if (overridePrice !== null) {
+                price = overridePrice;
+            } else {
+                const service = SERVICES.find(s => s.name === selectedService);
+                if (service) price = service.price;
+            }
+            const data = {
+                name: nameInput.value.trim(),
+                phone: phoneInput.value.trim(),
+                email: emailInput.value.trim(),
+                service: selectedService,
+                price: price,
+                date: dateInput.value,
+                time: timeSelect.value,
+                notifyDateTime: notifyDatetimeInput.value || '',
+                notified: false
+            };
+            if (currentPhotoBase64) {
+                data.photo = currentPhotoBase64;
+            }
+            return data;
+        }
+
+        function resetForm() {
+            form.reset();
+            editingId = null;
+            submitBtn.textContent = isAdmin ? '➕ Добавить' : '📝 Записаться';
+            cancelBtn.style.display = 'none';
+            if (!dateInput.value) dateInput.value = new Date().toISOString().split('T')[0];
+            notifyDatetimeInput.value = '';
+            currentPhotoBase64 = '';
+            photoPreview.innerHTML = '';
+            fileLabel.textContent = '📷 Выберите фото';
+            photoInput.value = '';
+            overridePrice = null;
+            populateServices('Лазер зона подмышки');
+            initTimeSelect();
+        }
+
+        function fillForm(client) {
+            nameInput.value = client.name;
+            phoneInput.value = client.phone || '';
+            emailInput.value = client.email || '';
+            dateInput.value = client.date || '';
+            notifyDatetimeInput.value = client.notifyDateTime || '';
+            editingId = client.id;
+            submitBtn.textContent = '💾 Сохранить';
+            cancelBtn.style.display = 'inline-block';
+            if (client.photo) {
+                currentPhotoBase64 = client.photo;
+                photoPreview.innerHTML = `<img src="${client.photo}" alt="Фото">`;
+                fileLabel.textContent = '📷 Фото загружено';
+            } else {
+                currentPhotoBase64 = '';
+                photoPreview.innerHTML = '';
+                fileLabel.textContent = '📷 Выберите фото';
+            }
+            photoInput.value = '';
+            if (client.service) {
+                populateServices(client.service);
+            } else {
+                populateServices('Лазер зона подмышки');
+            }
+            const standardPrice = SERVICES.find(s => s.name === serviceSelect.value)?.price || 0;
+            if (client.price && client.price !== standardPrice) {
+                overridePrice = client.price;
+            } else {
+                overridePrice = null;
+            }
+            updatePriceDisplay();
+            updateTimeSelect(client.time || null);
+            if (client.time) {
+                for (let i = 0; i < timeSelect.options.length; i++) {
+                    if (timeSelect.options[i].value === client.time) {
+                        timeSelect.selectedIndex = i;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // --- Уведомления ---
+        function buildNotificationText(client) {
+            const dateTime = client.date && client.time ? `${formatDate(client.date)} в ${client.time}` : 'сегодня';
+            return `Здравствуйте, ${client.name}! Вы записаны в студию лазерной эпиляции и коррекции фигуры "Mell Studio" на процедуру "${client.service}", ${dateTime}. Сумма: ${client.price || 0} ₽.`;
+        }
+
+        function autoCopyText(text) {
+            if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+            else fallbackCopy(text);
+        }
+        function fallbackCopy(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+        }
+
+        function showNotificationModal(client, type, showPhoto = false) {
+            currentNotifyClient = client; currentNotifyType = type;
+            const text = buildNotificationText(client);
+            let title = '', recipient = '';
+            if (type === 'sms') { title = '📱 SMS-уведомление'; recipient = client.phone || 'номер не указан'; }
+            else if (type === 'email') { title = '✉️ Email-уведомление'; recipient = client.email || 'email не указан'; }
+            else { title = '📨 Уведомление'; recipient = ''; }
+            modalTitle.textContent = title;
+            modalMessage.textContent = recipient ? `Кому: ${recipient}\n\n${text}` : text;
+            if (showPhoto && client.photo) { modalPhotoContainer.style.display = 'block'; modalPhotoImg.src = client.photo; }
+            else { modalPhotoContainer.style.display = 'none'; modalPhotoImg.src = ''; }
+            modal.classList.add('active');
+            autoCopyText(modalMessage.textContent);
+        }
+
+        function closeModal() { modal.classList.remove('active'); modalPhotoContainer.style.display = 'none'; modalPhotoImg.src = ''; }
+        function copyNotification() {
+            const text = modalMessage.textContent;
+            if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => alert('✅ Текст скопирован!')).catch(() => { fallbackCopy(text); alert('✅ Текст скопирован!'); });
+            else { fallbackCopy(text); alert('✅ Текст скопирован!'); }
+        }
+        function sendViaApp() {
+            if (!currentNotifyClient) return;
+            const client = currentNotifyClient;
+            const text = buildNotificationText(client);
+            const encoded = encodeURIComponent(text);
+            if (currentNotifyType === 'sms') {
+                if (client.phone) { window.open(`sms:${client.phone}?body=${encoded}`, '_blank'); }
+                else alert('Нет номера телефона');
+            } else if (currentNotifyType === 'email') {
+                if (client.email) { window.open(`mailto:${client.email}?subject=Запись&body=${encoded}`, '_blank'); }
+                else alert('Нет email');
+            }
+            closeModal();
+        }
+
+        function checkScheduledNotifications() {
+            if (!isAdmin) return;
+            const now = new Date();
+            clients.forEach(client => {
+                if (client.notifyDateTime && !client.notified) {
+                    const scheduled = new Date(client.notifyDateTime);
+                    if (scheduled <= now) {
+                        let type = 'sms';
+                        if (!client.phone) { if (client.email) type = 'email'; else return; }
+                        showNotificationModal(client, type, false);
+                        database.ref('clients/' + client.id).update({ notified: true });
+                    }
+                }
+            });
+        }
+        function startScheduledCheck() {
+            if (checkInterval) clearInterval(checkInterval);
+            checkInterval = setInterval(checkScheduledNotifications, 30000);
+        }
+
+        // --- Рендер таблицы ---
+        function render(filterText = '', dateFilter = '', group = false) {
+            if (!isAdmin) return;
+            const term = filterText.trim().toLowerCase();
+            let filtered = clients;
+            if (term) filtered = filtered.filter(c => c.name.toLowerCase().includes(term) || (c.phone && c.phone.toLowerCase().includes(term)) || (c.email && c.email.toLowerCase().includes(term)));
+            if (dateFilter) filtered = filtered.filter(c => c.date === dateFilter);
+            filtered.sort((a, b) => { if (a.date !== b.date) return (a.date || '').localeCompare(b.date || ''); return (a.time || '').localeCompare(b.time || ''); });
+
+            tbody.innerHTML = '';
+            if (filtered.length === 0) {
+                emptyMsg.style.display = 'block';
+                tbody.parentElement.style.display = 'none';
+            } else {
+                emptyMsg.style.display = 'none';
+                tbody.parentElement.style.display = '';
+                let rowIndex = 0, currentDate = '';
+                filtered.forEach((client, index) => {
+                    if (group && client.date && client.date !== currentDate) {
+                        currentDate = client.date;
+                        const gr = document.createElement('tr');
+                        gr.className = 'group-header';
+                        gr.innerHTML = `<td colspan="11" style="font-weight:bold;">📅 ${formatDate(currentDate)} (${filtered.filter(c => c.date === currentDate).length} записей)</td>`;
+                        tbody.appendChild(gr);
+                    }
+                    const tr = document.createElement('tr');
+                    let photoHtml = client.photo ? `<img src="${client.photo}" class="photo-thumb" onclick="window.viewPhoto('${client.id}')" alt="Фото">` : `<span class="no-photo">👤</span>`;
+                    let notifyHtml = '<div class="notify-buttons">';
+                    if (client.phone) notifyHtml += `<button class="btn btn-notify btn-sm" onclick="window.openNotify('${client.id}','sms')">📱 SMS</button>`;
+                    if (client.email) notifyHtml += `<button class="btn btn-email btn-sm" onclick="window.openNotify('${client.id}','email')">✉️ Email</button>`;
+                    if (!client.phone && !client.email) notifyHtml += `<span style="color:#aaa;">—</span>`;
+                    notifyHtml += '</div>';
+                    let scheduledTag = '';
+                    if (client.notifyDateTime && !client.notified) scheduledTag = `<span class="tag-scheduled">⏳ запланировано</span>`;
+                    else if (client.notified) scheduledTag = `<span class="tag-sent">✅ отправлено</span>`;
+                    tr.innerHTML = `
+                        <td>${photoHtml}</td>
+                        <td>${rowIndex + 1}</td>
+                        <td><strong>${escapeHtml(client.name)}</strong> ${scheduledTag}</td>
+                        <td>${escapeHtml(client.phone || '—')}</td>
+                        <td>${escapeHtml(client.email || '—')}</td>
+                        <td>${escapeHtml(client.service || '—')}</td>
+                        <td>${client.date ? formatDate(client.date) : '—'}</td>
+                        <td>${client.time || '—'}</td>
+                        <td>${client.price || 0}</td>
+                        <td>${notifyHtml}</td>
+                        <td><div class="actions"><button class="btn btn-warning btn-sm" onclick="window.editClient('${client.id}')">✏️</button><button class="btn btn-danger btn-sm" onclick="window.deleteClient('${client.id}')">🗑️</button></div></td>
+                    `;
+                    tbody.appendChild(tr);
+                    rowIndex++;
+                });
+            }
+            totalSpan.textContent = `Всего: ${filtered.length}`;
+        }
+
+        function escapeHtml(text) { if (!text) return ''; const d = document.createElement('div'); d.textContent = text; return d.innerHTML; }
+        function formatDate(dateStr) { if (!dateStr) return '—'; const p = dateStr.split('-'); return `${p[2]}.${p[1]}.${p[0]}`; }
+
+        // --- Глобальные функции для onclick ---
+        window.viewPhoto = function(id) {
+            if (!isAdmin) return;
+            const client = clients.find(c => c.id === id);
+            if (client && client.photo) showNotificationModal(client, 'sms', true);
+            else alert('Фото отсутствует');
+        };
+        window.editClient = function(id) {
+            if (!isAdmin) return;
+            const client = clients.find(c => c.id === id);
+            if (client) fillForm(client);
+        };
+        window.deleteClient = deleteClient;
+        window.openNotify = function(id, type) {
+            if (!isAdmin) return;
+            const client = clients.find(c => c.id === id);
+            if (!client) return;
+            if (type === 'sms' && !client.phone) { alert('У клиента нет номера телефона'); return; }
+            if (type === 'email' && !client.email) { alert('У клиента нет email'); return; }
+            showNotificationModal(client, type, false);
+        };
+
+        // --- Обработчики формы ---
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (!validateForm()) return;
+            const data = getFormData();
+
+            const checkTime = () => {
+                return new Promise((resolve, reject) => {
+                    if (editingId) {
+                        database.ref('clients')
+                            .orderByChild('date')
+                            .equalTo(data.date)
+                            .once('value')
+                            .then(snapshot => {
+                                const snap = snapshot.val();
+                                if (!snap) {
+                                    resolve(true);
+                                    return;
+                                }
+                                let booked = false;
+                                Object.keys(snap).forEach(key => {
+                                    if (key !== editingId && snap[key].time === data.time) {
+                                        booked = true;
+                                    }
+                                });
+                                if (booked) {
+                                    reject('Это время уже занято. Пожалуйста, выберите другое.');
+                                } else {
+                                    resolve(true);
+                                }
+                            })
+                            .catch(() => resolve(true));
+                    } else {
+                        getBookedTimes(data.date).then(booked => {
+                            if (booked.includes(data.time)) {
+                                reject('Это время уже занято. Пожалуйста, выберите другое.');
+                            } else {
+                                resolve(true);
+                            }
+                        });
+                    }
+                });
+            };
+
+            checkTime().then(() => {
+                if (isAdmin) {
+                    if (editingId) {
+                        if (!currentPhotoBase64) delete data.photo;
+                        saveClient(data, editingId).then(() => {
+                            resetForm();
+                            overridePrice = null;
+                            clientMessage.style.display = 'block';
+                            setTimeout(() => { clientMessage.style.display = 'none'; }, 5000);
+                        });
+                    } else {
+                        saveClient(data).then(ref => {
+                            const newId = ref.key;
+                            const newClient = { id: newId, ...data };
+                            if (data.notifyDateTime) {
+                                const scheduled = new Date(data.notifyDateTime);
+                                if (scheduled <= new Date()) {
+                                    setTimeout(() => {
+                                        if (newClient.phone || newClient.email) {
+                                            const type = newClient.phone ? 'sms' : 'email';
+                                            showNotificationModal(newClient, type, false);
+                                            database.ref('clients/' + newId).update({ notified: true });
+                                        }
+                                    }, 500);
+                                } else {
+                                    alert('✅ Уведомление запланировано на ' + new Date(data.notifyDateTime).toLocaleString());
+                                }
+                            } else {
+                                if (newClient.phone || newClient.email) {
+                                    setTimeout(() => {
+                                        const type = newClient.phone ? 'sms' : 'email';
+                                        showNotificationModal(newClient, type, false);
+                                    }, 500);
+                                }
+                            }
+                            resetForm();
+                            overridePrice = null;
+                            clientMessage.style.display = 'block';
+                            setTimeout(() => { clientMessage.style.display = 'none'; }, 5000);
+                        });
+                    }
+                } else {
+                    // Клиент
+                    saveClient(data).then(() => {
+                        resetForm();
+                        overridePrice = null;
+                        clientMessage.style.display = 'block';
+                        setTimeout(() => { clientMessage.style.display = 'none'; }, 5000);
+                        clientMessage.scrollIntoView({ behavior: 'smooth' });
+                    }).catch(err => {
+                        alert('Ошибка при записи. Попробуйте ещё раз.');
+                        console.error(err);
+                    });
+                }
+            }).catch(errMsg => {
+                alert(errMsg);
+            });
+        });
+
+        cancelBtn.addEventListener('click', function() {
+            resetForm();
+            overridePrice = null;
+            if (isAdmin) render(searchInput.value, filterDate, groupByDate);
+        });
+
+        searchInput.addEventListener('input', function() {
+            if (isAdmin) render(this.value, filterDate, groupByDate);
+        });
+        clearSearchBtn.addEventListener('click', function() {
+            searchInput.value = '';
+            if (isAdmin) render('', filterDate, groupByDate);
+        });
+        applyFilterBtn.addEventListener('click', function() {
+            filterDate = filterDateInput.value;
+            if (isAdmin) render(searchInput.value, filterDate, groupByDate);
+        });
+        clearFilterBtn.addEventListener('click', function() {
+            filterDateInput.value = '';
+            filterDate = '';
+            if (isAdmin) render(searchInput.value, '', groupByDate);
+        });
+        groupByDateCheck.addEventListener('change', function() {
+            groupByDate = this.checked;
+            if (isAdmin) render(searchInput.value, filterDate, groupByDate);
+        });
+
+        modalClose.addEventListener('click', closeModal);
+        modal.addEventListener('click', function(e) { if (e.target === modal) closeModal(); });
+        modalCopyBtn.addEventListener('click', copyNotification);
+        modalSendBtn.addEventListener('click', sendViaApp);
+
+        // --- Инициализация ---
+        function init() {
+            populateServices('Лазер зона подмышки');
+            renderPriceTable();
+            if (!dateInput.value) dateInput.value = new Date().toISOString().split('T')[0];
+            initTimeSelect();
+            checkSession();
+            startScheduledCheck();
+            console.log('🌿 Mell Studio — добавлена вкладка "Контакты"');
+        }
+
+        init();
+    </script>
+</body>
+</html>
